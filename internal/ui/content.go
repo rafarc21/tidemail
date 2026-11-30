@@ -331,6 +331,7 @@ func (m Model) viewportContentKey(id string, fingerprint int, imageKey string) v
 		showHeaders:             m.contentShowHeaders,
 		showMessageTagsInHeader: m.cfg.Display.ShowMessageTagsInHeader,
 		quotesCollapsed:         m.contentQuotesCollapsed,
+		clean:                   m.cleanViewActive(),
 		actionableLinks:         m.actionableLinksEnabled(),
 		fingerprint:             fingerprint,
 		imageKey:                imageKey,
@@ -382,9 +383,11 @@ func (m *Model) setViewportMessage(msg db.Message) {
 	m.contentAttachments = nil
 	m.clearContentSelection()
 	if !sameMsg {
-		// Quote collapse is per-message. It must NOT reset on a same-message
-		// re-render, or the z toggle would immediately undo itself.
+		// Quote collapse and the w full-view flip are per-message. They must
+		// NOT reset on a same-message re-render, or the toggle would
+		// immediately undo itself.
 		m.contentQuotesCollapsed = false
+		m.contentViewToggled = false
 	}
 	if msg.HasAttachment {
 		// Metadata only: the pane shows names and sizes, and the contents are
@@ -482,7 +485,8 @@ func (m Model) renderDraftContent(d db.Draft) string {
 	header := strings.Join(headerLines, "\n") + "\n"
 
 	previewText, truncated := draftPreviewText(d.BodyText)
-	body := m.renderMessageBody(db.Message{BodyText: previewText}, m.contentBodyWidth())
+	// A draft is the user's own text: it is shown as written, never folded.
+	body := m.withoutCleanView().renderMessageBody(db.Message{BodyText: previewText}, m.contentBodyWidth())
 	if strings.TrimSpace(ansi.Strip(body)) == "" {
 		body = m.styles.ContentBody.Width(m.contentBodyWidth()).Render("  (empty draft)")
 	}
@@ -557,6 +561,7 @@ func (m *Model) setViewportThread(thread messageThread) {
 	m.clearContentSelection()
 	if !sameMsg {
 		m.contentQuotesCollapsed = false
+		m.contentViewToggled = false
 	}
 	m.contentAttachments = m.threadAttachments(thread)
 	fingerprint := len(thread.Messages) + len(m.contentAttachments)
@@ -910,10 +915,15 @@ func (m Model) contentSelectionText(fallbackFocused bool) string {
 	if len(m.contentLines) == 0 {
 		return ""
 	}
+	source := m.contentLines
 	var start, end int
 	switch {
 	case m.contentSelectionActive && m.contentSelectionAll:
-		start, end = 0, len(m.contentLines)-1
+		// Copying the whole message copies all of it, folded parts included.
+		if msg := m.currentContentMessage(); msg != nil && m.cleanViewActive() {
+			source, _ = contentDisplayLines(m.withoutCleanView().renderMessageContentLayout(*msg).content)
+		}
+		start, end = 0, len(source)-1
 	case m.contentSelectionActive:
 		start = clamp(m.contentSelectionAnchor, 0, len(m.contentLines)-1)
 		end = clamp(m.contentFocusLine, 0, len(m.contentLines)-1)
@@ -928,7 +938,7 @@ func (m Model) contentSelectionText(fallbackFocused bool) string {
 	}
 
 	lines := make([]string, 0, end-start+1)
-	for _, line := range m.contentLines[start : end+1] {
+	for _, line := range source[start : end+1] {
 		lines = append(lines, strings.TrimRight(line, " \t"))
 	}
 	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {

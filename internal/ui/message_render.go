@@ -5,8 +5,10 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/allisonhere/tidemail/internal/cleanview"
 	"github.com/allisonhere/tidemail/internal/db"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type messageRenderContext struct {
@@ -17,6 +19,9 @@ type messageRenderContext struct {
 	filterLinks bool
 	bodyStyle   lipgloss.Style
 	images      *imageRenderContext
+	// clean folds signatures, quoted history and legal footers; nil renders
+	// the full body.
+	clean *cleanview.Options
 }
 
 type messageRenderResult struct {
@@ -40,6 +45,7 @@ func (m Model) renderMessageForDisplay(msg db.Message, width int) messageRenderR
 		fingerprint: len(msg.BodyHTML) + len(msg.BodyText),
 		imageKey:    m.imageRenderKey(msg.ID),
 		pgpPlugin:   m.hasPGPPlugin(),
+		clean:       m.cleanViewActive(),
 	}
 	// A message with no ID has no stable identity to cache under — a preview
 	// of something not yet stored — so it always renders fresh.
@@ -65,7 +71,13 @@ func (m Model) renderMessageForDisplay(msg db.Message, width int) messageRenderR
 		bodyStyle:   m.styles.ContentBody.Width(width),
 		images:      m.imageContext(msg, width),
 	}
+	if key.clean {
+		ctx.clean = &cleanview.Options{Sender: msg.From, Subject: msg.Subject}
+	}
 	result := renderMessageWithContext(ctx)
+	if ctx.clean != nil {
+		result.body = styleFoldMarkers(result.body, ctx.theme, ctx.plainUI)
+	}
 	if m.pgpEncryptedUnread(msg) {
 		inner, inset := indentedBody(ctx)
 		result.body = indentBlock(inner.bodyStyle.Render(m.pgpCallout()), inset)
@@ -78,6 +90,43 @@ func (m Model) renderMessageForDisplay(msg db.Message, width int) messageRenderR
 		m.bodyCache.put(key, stored)
 	}
 	return result
+}
+
+// cleanViewActive reports whether the reading pane folds signatures, quoted
+// history and legal footers: the clean_view setting, flipped by w for the
+// message on screen.
+func (m Model) cleanViewActive() bool {
+	return m.cfg.Display.CleanView != m.contentViewToggled
+}
+
+// withoutCleanView returns the model rendering full bodies, for text that must
+// not be folded: a draft preview, or the whole message copied with V then y.
+func (m Model) withoutCleanView() Model {
+	m.contentViewToggled = m.cfg.Display.CleanView
+	return m
+}
+
+// styleFoldMarkers draws each clean-view fold marker as one dim line in place
+// of the private-use marker the cleaner wrote.
+func styleFoldMarkers(rendered string, th Theme, plainUI bool) string {
+	if !strings.ContainsRune(rendered, cleanview.Marker) {
+		return rendered
+	}
+	bg := lipgloss.NewStyle().Background(th.Bg)
+	dim := bg.Foreground(messageMutedColor(th)).Italic(true)
+	lines := strings.Split(rendered, "\n")
+	for i, line := range lines {
+		prefix, label, ok := cleanview.FoldLabel(ansi.Strip(line))
+		if !ok {
+			continue
+		}
+		if plainUI {
+			lines[i] = prefix + label
+			continue
+		}
+		lines[i] = bg.Render(prefix) + dim.Render(label)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // imageRenderKey folds every image-state input that changes a body's bytes
@@ -142,7 +191,7 @@ func renderHTMLMessage(ctx messageRenderContext) messageRenderResult {
 	if ctx.msg.BodyHTML == "" {
 		return messageRenderResult{}
 	}
-	body, images := renderHTMLBodyWithImages(ctx.msg.BodyHTML, ctx.width, ctx.theme, ctx.plainUI, ctx.filterLinks, ctx.images)
+	body, images := renderHTMLBodyClean(ctx.msg.BodyHTML, ctx.width, ctx.theme, ctx.plainUI, ctx.filterLinks, ctx.images, ctx.clean)
 	if strings.TrimSpace(body) == "" {
 		return messageRenderResult{}
 	}
@@ -161,6 +210,9 @@ func renderPlainTextMessage(ctx messageRenderContext) messageRenderResult {
 	content := ctx.msg.BodyText
 	if content == "" {
 		return messageRenderResult{}
+	}
+	if ctx.clean != nil {
+		content = cleanview.Clean(content, *ctx.clean)
 	}
 	if ctx.filterLinks {
 		content = filterLinksFromContent(content)

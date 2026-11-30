@@ -67,7 +67,11 @@ func TestCollapseQuoteBlocksIsNoOpWhenDisabled(t *testing.T) {
 
 func newQuoteTestModel(t *testing.T) Model {
 	t.Helper()
-	m := NewModel(nil, config.DefaultConfig(), "dev", false)
+	// z collapses quotes the full view shows; the clean view would fold this
+	// whole quote before z ever saw it.
+	cfg := config.DefaultConfig()
+	cfg.Display.CleanView = false
+	m := NewModel(nil, cfg, "dev", false)
 	m.width = 100
 	m.height = 30
 	m.focused = paneContent

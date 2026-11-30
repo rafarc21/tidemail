@@ -13,6 +13,12 @@ search and CLI listing improvements — see `CHANGELOG.md` Unreleased.
 
 ## Working
 
+- **Clean reading view**: on by default (`[display] clean_view`). Folds
+  signatures, quoted history and legal footers into one dim line each and drops
+  `mailto:`/`tel:` duplicates and preheader padding, for plain and HTML bodies
+  (`internal/cleanview`, applied to the HTML reader's Markdown). `w` shows the
+  full message; replies, forwards and `V`+`y` copies use the full text.
+
 - **SMTP User override**: an account can set `smtp_user` (**SMTP User** in the
   account form, under Advanced) to authenticate SMTP as a different login than
   IMAP, falling back to the account's login when blank — for shared mailboxes

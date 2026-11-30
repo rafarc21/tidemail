@@ -71,6 +71,7 @@ type KeyMap struct {
 	DiscardDraft  key.Binding
 	ContentSearch key.Binding
 	ToggleQuote   key.Binding
+	FullView      key.Binding
 	ToggleHeaders key.Binding
 	ViewSource    key.Binding
 	OpenInBrowser key.Binding
@@ -186,6 +187,7 @@ var DefaultKeys = KeyMap{
 	DiscardDraft:  key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "discard")),
 	ContentSearch: key.NewBinding(key.WithKeys("ctrl+f"), key.WithHelp("ctrl+f", "find")),
 	ToggleQuote:   key.NewBinding(key.WithKeys("z"), key.WithHelp("z", "toggle quoted text")),
+	FullView:      key.NewBinding(key.WithKeys("w"), key.WithHelp("w", "full view")),
 	ToggleHeaders: key.NewBinding(key.WithKeys("ctrl+e"), key.WithHelp("ctrl+e", "headers")),
 	OpenInBrowser: key.NewBinding(key.WithKeys("ctrl+b"), key.WithHelp("ctrl+b", "view message in browser")),
 	ViewSource:    key.NewBinding(key.WithKeys("ctrl+o"), key.WithHelp("ctrl+o", "source")),
