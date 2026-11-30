@@ -88,6 +88,7 @@ const (
 	sfTheme
 	sfConfirmQuit
 	sfShowHeaders
+	sfCleanView
 	sfNotifications
 	sfMouseSupport
 	sfComposeVim
@@ -359,6 +360,7 @@ type Settings struct {
 	filterLinks             bool
 	confirmQuit             bool
 	showHeaders             bool
+	cleanView               bool
 	notifications           bool
 	mouseSupport            bool
 	composeVim              bool
@@ -495,6 +497,7 @@ func newSettings(cfg config.Config, updateState settingsUpdateState) Settings {
 		imagesSupported:         termimage.DetectFromEnv().GraphicsEnabled(),
 		confirmQuit:             cfg.Display.ConfirmQuit,
 		showHeaders:             cfg.Display.ShowHeaders,
+		cleanView:               cfg.Display.CleanView,
 		notifications:           cfg.Display.Notifications,
 		mouseSupport:            cfg.Display.MouseSupport,
 		composeVim:              cfg.Display.ComposeVim,
@@ -595,6 +598,7 @@ func (s Settings) ApplyTo(cfg config.Config) config.Config {
 	cfg.Display.FilterLinks = s.filterLinks
 	cfg.Display.ConfirmQuit = s.confirmQuit
 	cfg.Display.ShowHeaders = s.showHeaders
+	cfg.Display.CleanView = s.cleanView
 	cfg.Display.Notifications = s.notifications
 	cfg.Display.MouseSupport = s.mouseSupport
 	cfg.Display.ComposeVim = s.composeVim
@@ -856,7 +860,7 @@ func (s Settings) sectionFields(section settingsSection) []settingsField {
 			fields = append(fields, sfRetroBg, sfRetroFg, sfRetroAccent)
 		}
 		fields = append(fields, sfShowSender, sfThreadedConversations, sfDefaultUnreadOnly, sfUnreadFirst, sfStarredFirst)
-		fields = append(fields, sfReadingWidth, sfShowHeaders, sfMarkReadOnOpen, sfMarkReadOnFocus, sfActionableLinks, sfFilterLinks, sfImages)
+		fields = append(fields, sfReadingWidth, sfShowHeaders, sfCleanView, sfMarkReadOnOpen, sfMarkReadOnFocus, sfActionableLinks, sfFilterLinks, sfImages)
 		return fields
 	case ssGeneral:
 		// Keep this order in lockstep with the ssGeneral case in viewSectionBody.
@@ -1706,6 +1710,15 @@ func (s Settings) Update(msg tea.Msg, keys KeyMap) (Settings, tea.Cmd, bool) {
 			s.setFocusedField(s.prevField())
 		}
 
+	case sfCleanView:
+		if keyMatches(key, keys.Space) || keyMatches(key, keys.Enter) {
+			s.cleanView = !s.cleanView
+		} else if keyMatches(key, keys.Down) {
+			s.setFocusedField(s.nextField())
+		} else if keyMatches(key, keys.Up) {
+			s.setFocusedField(s.prevField())
+		}
+
 	case sfNotifications:
 		if keyMatches(key, keys.Space) || keyMatches(key, keys.Enter) {
 			s.notifications = !s.notifications
@@ -2165,6 +2178,7 @@ func (s Settings) viewSectionBody(width int, chrome managerChrome) settingsSecti
 		b.addGroup("Reading")
 		b.addInput("Reading width (columns)", s.readingWidthInput, sfReadingWidth)
 		b.addToggle("Show email headers", s.showHeaders, sfShowHeaders)
+		b.addToggle("Clean reading view", s.cleanView, sfCleanView)
 		b.addToggle("Mark read on open", s.markReadOnOpen, sfMarkReadOnOpen)
 		b.addToggle("Mark read on focus", s.markReadOnFocus, sfMarkReadOnFocus)
 		b.addToggle("Actionable article links", s.actionableLinks, sfActionableLinks)

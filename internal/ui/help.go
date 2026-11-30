@@ -151,6 +151,7 @@ func helpSections(keys KeyMap) []helpSection {
 				{keys.ToggleImages.Help().Key, "load remote images (unsupported in foot/WezTerm)"},
 				{keys.TrustImages.Help().Key, "always load remote images from this sender (press again to stop)"},
 				{keys.ToggleQuote.Help().Key, "toggle quoted text collapse"},
+				{keys.FullView.Help().Key, "full view / clean view: show or fold signatures, quoted history and legal footers for this message (Settings → Display → Reading → Clean reading view sets the default)"},
 				{keys.Summary.Help().Key, "open AI summary overlay"},
 				bind(keys.Reply),
 				bind(keys.ReplyAll),

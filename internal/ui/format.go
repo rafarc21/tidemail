@@ -14,6 +14,7 @@ import (
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/allisonhere/tidemail/internal/cleanview"
 	"github.com/allisonhere/tidemail/internal/richmail"
 )
 
@@ -513,6 +514,13 @@ func renderHTMLBodyOpts(html string, width int, th Theme, plainUI, filterLinks b
 // byte-for-byte the historic text renderer, which keeps the fallback path and
 // every existing regression test intact.
 func renderHTMLBodyWithImages(html string, width int, th Theme, plainUI, filterLinks bool, ictx *imageRenderContext) (string, []renderImage) {
+	return renderHTMLBodyClean(html, width, th, plainUI, filterLinks, ictx, nil)
+}
+
+// renderHTMLBodyClean is renderHTMLBodyWithImages with the clean view: when
+// clean is non-nil the intermediate Markdown is folded by cleanview before
+// glamour styles it.
+func renderHTMLBodyClean(html string, width int, th Theme, plainUI, filterLinks bool, ictx *imageRenderContext, clean *cleanview.Options) (string, []renderImage) {
 	html = normalizeHTMLForRendering(html)
 
 	var plans map[int]imagePlan
@@ -537,7 +545,18 @@ func renderHTMLBodyWithImages(html string, width int, th Theme, plainUI, filterL
 	if filterLinks {
 		markdown = filterLinksFromMarkdown(markdown)
 	}
+	if clean != nil {
+		opts := *clean
+		opts.Markdown = true
+		markdown = cleanview.Clean(markdown, opts)
+		// Glamour autolinks every address and prints it twice, as
+		// "addr mailto:addr". Hiding the @ keeps it plain text.
+		markdown = strings.ReplaceAll(markdown, "@", string(cleanview.Reserved))
+	}
 	rendered := renderMarkdown(markdown, width, th, plainUI)
+	if clean != nil {
+		rendered = strings.ReplaceAll(rendered, string(cleanview.Reserved), "@")
+	}
 	rendered = expandGroupSeparators(rendered, width, th, plainUI)
 
 	var images []renderImage

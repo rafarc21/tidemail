@@ -266,6 +266,33 @@ tags must all match, and they combine with words: `invoice #billing` finds
 billing mail mentioning an invoice. Mail tags also match their IMAP keyword or
 local name: `#$label4` or `#"To Do"`. Quote names containing spaces or punctuation.
 Your corrections count, so a recategorized message is found under its new tag.
+The reading pane opens in a **clean view**. The sender's own text is shown in
+full; the parts below it that rarely matter on a first read fold into one dim
+line each:
+
+- the signature: after a `-- ` line, a "Sent from my iPhone" style line, or a
+  contact block (name, title, phone, address, links) under a sign-off such as
+  "Best," or under the sender's own name;
+- quoted history: Gmail and Apple Mail "On … wrote:" quotes, Outlook
+  "From: / Sent: / To: / Subject:" blocks and "Original Message" markers, with
+  the number of messages hidden;
+- legal disclaimers and "this email originated from outside" banners.
+
+A marker reads like `[signature · 3 quoted messages hidden]`. The clean view
+also drops repeated link targets (`addr mailto:addr`, `555 0100<tel:…>`) and
+the invisible padding newsletters put in their preheaders. When TideMail is not
+sure a block is a signature or a quote, it leaves it visible: replies written
+between quoted lines, forwards, and replies that say "see below" keep the
+message they point to.
+
+Press `w` in the message list or content pane to show the full message, and
+again to fold it back; the next message you open starts in the default view.
+Replying, forwarding, and copying the whole message (`V` then `y`) always use
+the full text, while a partial selection copies what is on screen. Set the
+default under **Settings → Display → Reading → Clean reading view**
+(`clean_view` under `[display]` in the config). `z` still collapses the quoted
+text the full view shows.
+
 In the content pane, `Ctrl+E` shows the full headers and authentication results. `Ctrl+O` shows the message's
 complete source exactly as the server stores it, fetched fresh and without
 marking the message read; press `c` there to copy all of it to the clipboard.
@@ -1516,6 +1543,7 @@ plugin, see [`plugins.md`](plugins.md) and the Plugin API v1 docs in
 | `Alt+P` | Select the previous LINKS entry and scroll it into view |
 | `Alt+P` on the account form's Password row | Enter the password in a native dialog (`zenity` or `kdialog`) |
 | `Ctrl+E` | Toggle email headers on/off |
+| `w` | Full view / clean view: show or fold the signature, quoted history and legal footers of the open message |
 | `Ctrl+O` | View the message source; `c` copies it, `Esc` closes |
 | `Ctrl+B` | View the whole message in your browser (remote content blocked) |
 | `Ctrl+F` | Find in message; Find/Replace when composing in the body |

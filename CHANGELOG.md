@@ -30,6 +30,17 @@ All notable changes to TideMail are documented in this file.
 - `tidemail plugin test` checks `ui.screen` plugins (`--screen-fixture` replays
   events) and confirms a `ui.terminal` program exists without running it. A JSON
   Schema and example responses for screens are published in `docs/plugins/`.
+- Clean reading view, on by default. The reading pane folds the signature,
+  quoted history (Gmail and Apple "On … wrote:", Outlook
+  "From: / Sent: / Subject:" blocks, "Original Message" markers) and legal or
+  external-sender footers into one dim line each, such as
+  `[signature · 3 quoted messages hidden]`. Repeated link targets
+  (`addr mailto:addr`, `<tel:…>`) and zero-width preheader padding are dropped.
+  It never folds the sender's own new text: interleaved replies, forwards and
+  "see below" replies keep the quoted message they point to. `w` toggles the
+  full view for the open message; replies, forwards and `V` then `y` copies use
+  the full text. Set the default under **Settings → Display → Reading → Clean
+  reading view** or with `[display] clean_view`.
 
 ### Fixed
 

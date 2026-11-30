@@ -254,6 +254,7 @@ type DisplayConfig struct {
 	MessagesHeightPercent   int    `toml:"messages_height_percent"`
 	ConfirmQuit             bool   `toml:"confirm_quit"`
 	ShowHeaders             bool   `toml:"show_headers"`
+	CleanView               bool   `toml:"clean_view"` // fold signatures, quoted history and legal footers in the reader
 	UnreadFirst             bool   `toml:"unread_first"`
 	StarredFirst            bool   `toml:"starred_first"`
 	Notifications           bool   `toml:"notifications"`
@@ -694,6 +695,7 @@ func DefaultConfig() Config {
 			Images:                  "auto",
 			ConfirmQuit:             true,
 			ShowHeaders:             true,
+			CleanView:               true,
 			Notifications:           true,
 			SendDelaySeconds:        5,
 			SendMaxAttempts:         3,

@@ -71,6 +71,7 @@ SaveMD,M,M,save as .md,summary
 DiscardDraft,d,d,discard draft,compose
 ContentSearch,ctrl+f,ctrl+f,find in content,content
 ToggleQuote,z,z,toggle quoted text,content
+FullView,w,w,"full view / clean view: show or fold signatures, quoted history and legal footers for the open message",message list+content
 ToggleHeaders,ctrl+e,ctrl+e,toggle full headers,content
 OpenInBrowser,ctrl+b,ctrl+b,view message in browser,message list+content
 ViewSource,ctrl+o,ctrl+o,view message source (c copies),message list+content

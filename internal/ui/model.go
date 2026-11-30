@@ -275,6 +275,9 @@ type Model struct {
 	contentAttachments     []db.Attachment
 	contentQuotesCollapsed bool
 	contentShowHeaders     bool
+	// contentViewToggled flips the clean_view default for the message shown;
+	// it resets when another message opens.
+	contentViewToggled bool
 
 	saveAttachPicker     filePicker
 	saveAttachPickerKind saveAttachPickerKind
@@ -2840,6 +2843,13 @@ func (m Model) handleMainKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case keyMatches(msg, m.keys.FullView):
+		if m.focused != paneAccounts && m.contentMessageID != 0 {
+			m.contentViewToggled = !m.contentViewToggled
+			m.setViewportForCurrentRow()
+		}
+		return m, nil
+
 	case keyMatches(msg, m.keys.ToggleQuote):
 		if m.focused == paneContent && m.contentMessageID != 0 {
 			m.contentQuotesCollapsed = !m.contentQuotesCollapsed
@@ -3820,6 +3830,7 @@ func (m Model) updateSettings(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// ctrl+e is a session-scoped override; a settings save is the
 			// authoritative point to re-sync it from config.
 			m.contentShowHeaders = m.cfg.Display.ShowHeaders
+			m.contentViewToggled = false
 			// Apply the vim toggle to future compose editors (read in newEditorArea).
 			setEditorVimMode(m.cfg.Display.ComposeVim)
 			setEditorSearchRegex(m.cfg.Display.ComposeSearchRegex)
@@ -4166,7 +4177,12 @@ func (m Model) renderPaneHint(p pane) string {
 			pct := min(100, (m.viewport.YOffset+m.viewport.Height)*100/m.contentLineCount)
 			progress = fmt.Sprintf("%d%%  ", pct)
 		}
-		hint = progress + m.keyHint(m.keys.Up) + "/" + m.keyHint(m.keys.Down) + " line  " +
+		view := " full  "
+		if !m.cleanViewActive() {
+			view = " clean  "
+		}
+		hint = progress + m.keyHint(m.keys.FullView) + view +
+			m.keyHint(m.keys.Up) + "/" + m.keyHint(m.keys.Down) + " line  " +
 			m.keyHint(m.keys.VisualSelect) + "/" + m.keyHint(m.keys.VisualLine) + " select  " +
 			m.keyHint(m.keys.EditTags) + " tags  " +
 			"y/ctrl+c copy  " +

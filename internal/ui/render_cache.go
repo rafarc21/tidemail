@@ -102,6 +102,8 @@ type bodyCacheKey struct {
 	// pgpPlugin is whether a PGP plugin is installed: the callout shown for an
 	// encrypted message differs with it.
 	pgpPlugin bool
+	// clean is whether signatures and quoted history are folded.
+	clean bool
 }
 
 // viewportCacheKey identifies the finished content of the reading pane. The
@@ -119,6 +121,7 @@ type viewportCacheKey struct {
 	showHeaders             bool
 	showMessageTagsInHeader bool
 	quotesCollapsed         bool
+	clean                   bool
 	actionableLinks         bool
 	fingerprint             int
 	imageKey                string
