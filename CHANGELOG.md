@@ -30,9 +30,6 @@ All notable changes to TideMail are documented in this file.
 - `tidemail plugin test` checks `ui.screen` plugins (`--screen-fixture` replays
   events) and confirms a `ui.terminal` program exists without running it. A JSON
   Schema and example responses for screens are published in `docs/plugins/`.
-- `tidemail licence install | show | remove` for the optional Pro licence. The
-  licence is checked on your computer, with no network use. Nothing in the
-  interface changes yet. See [Pro](docs/pro.md).
 
 ### Fixed
 

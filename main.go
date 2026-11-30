@@ -87,10 +87,6 @@ func run() (code int, restartExec string) {
 	if len(os.Args) > 1 && os.Args[1] == "plugin" {
 		return cli.Run(os.Args[2:], os.Stdout, os.Stderr), ""
 	}
-	// Licence management is headless too: it only reads and writes one file.
-	if len(os.Args) > 1 && (os.Args[1] == "licence" || os.Args[1] == "license") {
-		return cli.RunLicence(os.Args[2:], os.Stdin, os.Stdout, os.Stderr), ""
-	}
 	startupArgs := os.Args[1:]
 	cli.ManPage = manPage
 	if len(startupArgs) > 0 && cli.IsMailCommand(startupArgs[0]) {

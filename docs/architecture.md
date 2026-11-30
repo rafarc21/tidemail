@@ -15,7 +15,7 @@ behaviour see [`guide.md`](guide.md); for contribution rules see
 | `internal/autodiscover` | Looks up mail server settings from RFC 6186 SRV records, known MX providers, and the domain's HTTPS autoconfig file. |
 | `internal/smtp` | Message assembly (including attachments) and SMTP/STARTTLS sending with password or XOAUTH2 auth. |
 | `mailcore` | Small public Go API over TideMail's IMAP and SMTP internals for the separate Android repository's Go bridge. It exposes connection settings, mailbox/message projections, and the mail operations Android uses; credential storage and UI state stay with Android. |
-| `pro` | Small public Go package that says which optional Pro features a licence unlocks. A licence is one token signed with Ed25519; the app embeds only the public key and checks it offline. It uses only the standard library so TideContacts and other Pro programs import the same verifier. Licence file: `licence` next to `config.toml` (`config.LicencePath`); CLI: `internal/cli/licence.go`. See [`pro.md`](pro.md). |
+| `pro` | Small public Go package that says which optional Pro features a licence unlocks. A licence is one token signed with Ed25519; the verifier embeds only the public key and checks it offline. It uses only the standard library so the separate, private TideContacts program imports the same verifier. TideMail itself does not use it: licences are installed and checked in TideContacts. See [`pro.md`](pro.md). |
 | `internal/auth` | Google and Microsoft OAuth flows and token refresh. |
 | `internal/config` | Config file load/save, account IDs, and secret storage in the system keyring (`TIDEMAIL_DISABLE_KEYRING` opts out). |
 | `internal/filter` | Deterministic mail rules. |
