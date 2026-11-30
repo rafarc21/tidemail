@@ -959,6 +959,17 @@ func ThemesDir() (string, error) {
 	return filepath.Join(filepath.Dir(cfgPath), "themes"), nil
 }
 
+// LicencePath returns the file that holds the Pro licence (alongside
+// config.toml). It may not exist. It is a plain file, not a keyring entry, so
+// the separate TideContacts program reads the same one.
+func LicencePath() (string, error) {
+	cfgPath, err := configPath()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(cfgPath), "licence"), nil
+}
+
 // TemplatesDir returns the directory of mail template files (alongside
 // config.toml). It may not exist.
 func TemplatesDir() (string, error) {

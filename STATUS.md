@@ -224,6 +224,11 @@ search and CLI listing improvements — see `CHANGELOG.md` Unreleased.
 - **Plugin developer tools**: `tidemail plugin test` opens `ui.screen` plugins,
   validates every response and replays `--screen-fixture` events; it never runs
   a `ui.terminal` program. A JSON Schema and examples are in `docs/plugins/`.
+- **Pro licence** (groundwork): `tidemail licence install | show | remove` checks an
+  offline, Ed25519-signed licence token and stores it in `licence` next to
+  `config.toml`. The public `pro` package is the single place that answers
+  which Pro features (activities, tasks, projects, pipelines, insights) are
+  licensed. Nothing in the interface uses it yet; the upgrade teaser is not shown.
 - **Plugin catalog**: Settings → Plugins → `b` (and the palette) lists the
   official plugins from the plugins repository's release `catalog.json` and
   installs, updates and removes them (HTTPS GitHub only, SHA-256 checked, plain
