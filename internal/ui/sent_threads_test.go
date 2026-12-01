@@ -1,13 +1,18 @@
 package ui
 
 import (
+	"context"
 	"errors"
+	"net"
 	"testing"
 	"time"
 
 	"github.com/allisonhere/tidemail/internal/config"
 	"github.com/allisonhere/tidemail/internal/db"
+	imapClient "github.com/allisonhere/tidemail/internal/imap"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/emersion/go-imap/v2/imapserver"
+	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
 )
 
 // newSentThreadsModel is one push account (sync_minutes = 0, as Gmail users
@@ -193,5 +198,86 @@ func TestFailedSentRefreshStaysOffTheStatusLine(t *testing.T) {
 	next, _ := m.Update(*failed)
 	if got := next.(Model); got.statusErr {
 		t.Fatalf("background Sent failure surfaced: %q", got.statusMsg)
+	}
+}
+
+// End to end against an IMAP server: a reply that reaches only Sent (sent
+// from Gmail on the web, a phone, or the API) appears in the Inbox
+// conversation after an ordinary inbox sync, with no visit to Sent.
+func TestReplySentElsewhereReachesTheInboxConversation(t *testing.T) {
+	backend := imapmemserver.New()
+	user := imapmemserver.NewUser("test", "password")
+	backend.AddUser(user)
+	for _, name := range []string{"INBOX", "Sent"} {
+		if err := user.Create(name, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := imapserver.New(&imapserver.Options{InsecureAuth: true, NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+		return backend.NewSession(), nil, nil
+	}})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close(); _ = listener.Close() })
+
+	cfg := config.DefaultConfig()
+	acct := config.AccountConfig{Name: "Work", IMAPHost: "127.0.0.1", IMAPPort: listener.Addr().(*net.TCPAddr).Port, User: "test", Password: "password"}
+	cfg.Accounts = []config.AccountConfig{acct}
+	cfg.Display.ThreadedConversations = true
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	database, err := db.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+	accID, _ := database.AddAccount("", "Work", "")
+	inboxMB := db.Mailbox{AccountID: accID, Name: "INBOX", Delimiter: "/"}
+	sentMB := db.Mailbox{AccountID: accID, Name: "Sent", Delimiter: "/", Flags: []string{`\Sent`}}
+	inboxMB.ID, _ = database.UpsertMailbox(inboxMB)
+	sentMB.ID, _ = database.UpsertMailbox(sentMB)
+	m := NewModel(database, cfg, "dev", false)
+	t.Cleanup(m.sessions.Close)
+	m.accounts = []db.Account{{ID: accID, Name: "Work"}}
+	m.mailboxes = []db.Mailbox{inboxMB, sentMB}
+	selectMailbox(t, &m, inboxMB.ID)
+
+	c := imapClient.New(acct)
+	if err := c.Connect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().Add(-time.Hour)
+	if err := c.AppendWithFlags(context.Background(), "INBOX", []byte("From: Marsha <marsha@example.com>\r\nTo: rafael@example.com\r\nSubject: Our website\r\nMessage-ID: <theirs@example.com>\r\nDate: "+at.Format(time.RFC1123Z)+"\r\n\r\nCan you look?\r\n"), at); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.AppendSent(context.Background(), "Sent", []byte("From: Rafael <rafael@example.com>\r\nTo: marsha@example.com\r\nSubject: Re: Our website\r\nMessage-ID: <mine@example.com>\r\nIn-Reply-To: <theirs@example.com>\r\nReferences: <theirs@example.com>\r\nDate: "+at.Add(48*time.Minute).Format(time.RFC1123Z)+"\r\n\r\nDone.\r\n"), at.Add(48*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+
+	// Feed every produced message back in, as the runtime would, until the
+	// command tree settles.
+	pending := []tea.Msg{m.syncMailboxCmd(inboxMB.ID, false)()}
+	for i := 0; i < 50 && len(pending) > 0; i++ {
+		msg := pending[0]
+		pending = pending[1:]
+		switch msg.(type) {
+		case MailboxSyncedMsg, MessagesLoadedMsg:
+		default:
+			continue // accounts, waiting, address book: not under test
+		}
+		next, cmd := m.Update(msg)
+		m = next.(Model)
+		pending = append(pending, collectMsgs(cmd)...)
+	}
+
+	if len(m.messageThreads) != 1 || m.messageThreads[0].Count != 2 {
+		t.Fatalf("threads = %+v, want Marsha's message with the reply from Sent", m.messageThreads)
+	}
+	if rep := m.messageThreads[0].Representative; rep.MailboxID != inboxMB.ID {
+		t.Fatalf("parent from mailbox %d, want the Inbox", rep.MailboxID)
 	}
 }
