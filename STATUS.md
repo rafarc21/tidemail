@@ -41,7 +41,8 @@ search and CLI listing improvements — see `CHANGELOG.md` Unreleased.
   and show individual read state. Mark-read actions advance before reordering;
   reconciliation preserves the next target and collapsed state. Passive selection
   follows database message identity. Unread Only displays only unread
-  messages; expansion stays within the current folder or search results.
+  messages; expansion stays within the current folder or search results, plus
+  the account's own replies from Sent (refreshed behind every inbox sync).
 
 - **Interactive CLI**: `tidemail cli` command chooser, step-by-step compose/draft
   wizard with Ripple, attachment browser, review, durable sending and undo.

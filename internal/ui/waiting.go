@@ -398,10 +398,8 @@ func (m *Model) syncSentAfterSendCmd(accountConfigID string) tea.Cmd {
 		if acc.ConfigID != accountConfigID {
 			continue
 		}
-		for _, mb := range m.mailboxes {
-			if mb.AccountID == acc.ID && db.IsSentMailbox(mb) {
-				return m.syncMailboxCmd(mb.ID, false)
-			}
+		if sent := m.sentMailboxFor(acc.ID); sent != nil {
+			return m.syncMailboxCmd(sent.ID, false)
 		}
 	}
 	return nil

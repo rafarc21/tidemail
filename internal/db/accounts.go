@@ -495,11 +495,20 @@ func (db *DB) FindSentMailbox(accountID int64) (Mailbox, error) {
 	if err != nil {
 		return Mailbox{}, err
 	}
+	if mb, ok := SentMailbox(mailboxes); ok {
+		return mb, nil
+	}
+	return Mailbox{}, fmt.Errorf("sent mailbox not found")
+}
+
+// SentMailbox picks one account's Sent folder from its mailboxes, by the
+// rules FindSentMailbox documents.
+func SentMailbox(mailboxes []Mailbox) (Mailbox, bool) {
 	var nameMatch *Mailbox
 	for i, mb := range mailboxes {
 		for _, flag := range mb.Flags {
 			if strings.EqualFold(flag, `\Sent`) {
-				return mb, nil
+				return mb, true
 			}
 		}
 		if nameMatch == nil && (isCommonSentMailboxName(mb.Name) || isCommonSentMailboxName(mb.DisplayName)) {
@@ -507,9 +516,9 @@ func (db *DB) FindSentMailbox(accountID int64) (Mailbox, error) {
 		}
 	}
 	if nameMatch != nil {
-		return *nameMatch, nil
+		return *nameMatch, true
 	}
-	return Mailbox{}, fmt.Errorf("sent mailbox not found")
+	return Mailbox{}, false
 }
 
 // isCommonSentMailboxName covers both hierarchy delimiters, since a dot-

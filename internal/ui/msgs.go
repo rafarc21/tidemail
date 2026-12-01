@@ -52,6 +52,10 @@ type MessagesLoadedMsg struct {
 	// command so rendering never queries the database.
 	Annotations map[int64][]db.PluginAnnotation
 	Overrides   map[int64]map[string]db.ClassificationOverride
+	// Related holds the account's own replies from Sent that belong to a
+	// conversation in Messages. They join those conversations, never the
+	// flat list.
+	Related []db.Message
 	// NeedsYou marks the Needs You view's list.
 	NeedsYou bool
 	// Waiting marks the Waiting on Them view's list.

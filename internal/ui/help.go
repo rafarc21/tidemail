@@ -80,7 +80,7 @@ func helpSections(keys KeyMap) []helpSection {
 				{keys.IndentFolder.Help().Key + "/" + keys.OutdentFolder.Help().Key, "nest the folder under the one above it (even an empty one) / move it out of its parent, to just after it; unavailable on flat accounts"},
 				{"hidden folders", "hide is local only; \"Show hidden folders\" in the command palette lists them again"},
 				{"Outbox row", "sits under Unified Inbox; enter/space opens it, its badge counts sends needing you"},
-				{keys.Sync.Help().Key, "sync selected mailbox; on Unified Inbox, sync all inboxes"},
+				{keys.Sync.Help().Key, "sync selected mailbox; on Unified Inbox, sync all inboxes; an inbox sync also refreshes Sent"},
 				bind(keys.SyncAll),
 				{"pause", "rest on a stale folder to refresh it silently; scrolling past does not queue work"},
 				{"auto", "folder list refreshes on background sync (≈hourly): webmail-added labels appear, deleted ones are pruned"},

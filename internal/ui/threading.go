@@ -50,7 +50,12 @@ func (m *Model) rebuildMessageThreads() {
 		m.expandedMessages = nil
 		return
 	}
-	threads := buildMessageThreads(m.filteredMessages)
+	related := m.visibleRelated()
+	threads := conversation.BuildThreadsWithRelated(m.filteredMessages, related)
+	fromSent := make(map[int64]bool, len(related))
+	for _, msg := range related {
+		fromSent[msg.ID] = true
+	}
 	virtual := m.selectedNeedsYou() || m.selectedWaiting() || m.selectedSnoozed()
 	var positions map[int64]int
 	if virtual {
@@ -77,6 +82,15 @@ func (m *Model) rebuildMessageThreads() {
 	for i := range threads {
 		t := &threads[i]
 		sort.SliceStable(t.Messages, func(i, j int) bool { return less(t.Messages[i], t.Messages[j]) })
+		// The parent row is this folder's own email, so delete or archive on
+		// it never lands on a reply that only joined from Sent.
+		for p, msg := range t.Messages {
+			if !fromSent[msg.ID] {
+				copy(t.Messages[1:p+1], t.Messages[:p])
+				t.Messages[0] = msg
+				break
+			}
+		}
 		t.Representative = t.Messages[0]
 	}
 	sort.SliceStable(threads, func(i, j int) bool {
@@ -87,6 +101,23 @@ func (m *Model) rebuildMessageThreads() {
 	})
 	m.messageThreads = threads
 	m.rebuildMessageRows()
+}
+
+// visibleRelated is the Sent mail that may join this view's conversations,
+// under the rules the folder's own rows follow: hidden while a delete is
+// pending, and in Unread Only mode only when unread.
+func (m *Model) visibleRelated() []db.Message {
+	var out []db.Message
+	for _, msg := range m.threadRelated {
+		if m.messageHiddenDestructive(msg.ID) || m.gmailCopyPendingDelete(msg) {
+			continue
+		}
+		if m.showUnreadOnly && m.sortsAsRead(msg) {
+			continue
+		}
+		out = append(out, msg)
+	}
+	return out
 }
 
 func (m *Model) threadExpanded(thread messageThread) bool {
