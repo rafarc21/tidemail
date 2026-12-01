@@ -176,6 +176,9 @@ that really contains one, like `info#sales@example.com`, is untouched.
 
 After you add an account, press `s` to sync the selected mailbox. Press `s` on
 the Unified Inbox to sync every account's inbox, or `F` to sync all mailboxes.
+Every inbox sync — `s`, push, polling, or launch — also refreshes that
+account's Sent folder, so replies you send from webmail, your phone, or another
+app show up in their conversations (see Expandable conversations).
 With more than 10 folders, `F` first asks for confirmation, since syncing them
 all can take a while.
 When you stop on a non-inbox folder, TideMail silently refreshes it if its cache
@@ -348,8 +351,12 @@ a collapsed read action follows its conversation's new parent while keeping it
 closed; expanded selection follows the exact email ID. With explicit selection,
 `x` toggles each selected email individually without advancing.
 
-Expansion currently shows messages already included in the folder or search
-results, not additional Sent or archived history. In Unread Only mode, read
+A folder's conversations, and the Unified Inbox's, also include your own
+replies from that account's Sent folder, wherever you sent them from. They
+appear as children: the parent row is always an email from the folder itself,
+and with grouping off Sent mail stays out of the list. Search results show only
+matching messages, and other archived history is not pulled in. In Unread Only
+mode, read
 messages remain hidden even when a conversation is expanded. A conversation
 with only one visible unread email has no chevron.
 
@@ -628,8 +635,8 @@ nothing is classified and nothing goes online.
   left out. Bounces and drafts don't change a conversation's state.
 - Mail you send from TideMail appears once TideMail has fetched your Sent
   folder, which it does right after sending. Mail sent from your phone or
-  webmail appears after your next sync of Sent (`s` in Waiting on Them syncs
-  inboxes and Sent folders).
+  webmail appears after the next inbox sync, which refreshes Sent too (`s` in
+  Waiting on Them syncs inboxes and Sent folders).
 - The longest wait comes first. The sender column shows who you're waiting
   for (`↗ Sarah +1`); the number beside the entry counts conversations.
 

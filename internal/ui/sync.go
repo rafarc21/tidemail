@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/allisonhere/tidemail/internal/config"
+	"github.com/allisonhere/tidemail/internal/conversation"
 	"github.com/allisonhere/tidemail/internal/db"
 	imapClient "github.com/allisonhere/tidemail/internal/imap"
 	"github.com/allisonhere/tidemail/internal/notify"
@@ -227,6 +228,7 @@ func (m *Model) loadMailboxMessagesCmd(mailboxID int64) tea.Cmd {
 	database := m.db
 	readVersion := m.readVersion
 	unreadFirst := m.cfg.Display.UnreadFirst
+	sentIDs := m.relatedSentFolders(mailboxID)
 	return func() tea.Msg {
 		var (
 			msgs []db.Message
@@ -241,8 +243,63 @@ func (m *Model) loadMailboxMessagesCmd(mailboxID int64) tea.Cmd {
 			return MessagesLoadedMsg{ReadVersion: readVersion, MailboxID: mailboxID, Err: err}
 		}
 		anns, overrides := loadMessageClassification(database, msgs)
-		return MessagesLoadedMsg{ReadVersion: readVersion, MailboxID: mailboxID, Messages: msgs, Annotations: anns, Overrides: overrides}
+		return MessagesLoadedMsg{ReadVersion: readVersion, MailboxID: mailboxID, Messages: msgs, Related: loadRelatedSent(database, msgs, sentIDs), Annotations: anns, Overrides: overrides}
 	}
+}
+
+// relatedSentFolders lists the Sent folders whose rows may join a view's
+// conversations: the account's Sent for a mailbox (0 = Unified Inbox: every
+// account's). Sent itself, Trash, Junk and Drafts take none.
+func (m *Model) relatedSentFolders(mailboxID int64) []int64 {
+	var accountIDs []int64
+	if mailboxID == 0 {
+		for _, acc := range m.accounts {
+			accountIDs = append(accountIDs, acc.ID)
+		}
+	} else if mb := m.mailboxByID(mailboxID); mb != nil && !db.IsSentMailbox(*mb) && !db.ExcludedFromWaiting(*mb) {
+		accountIDs = []int64{mb.AccountID}
+	}
+	var ids []int64
+	for _, accountID := range accountIDs {
+		if sent := m.sentMailboxFor(accountID); sent != nil && sent.ID != mailboxID {
+			ids = append(ids, sent.ID)
+		}
+	}
+	return ids
+}
+
+// loadRelatedSent returns, in full, the rows of the given Sent folders that
+// belong to a conversation in msgs. Threading runs on header-only rows, so only
+// the replies that join are read with their bodies. A failure here costs just
+// those replies, never the folder's own list.
+func loadRelatedSent(database *db.DB, msgs []db.Message, sentIDs []int64) []db.Message {
+	if len(msgs) == 0 || len(sentIDs) == 0 {
+		return nil
+	}
+	candidates, err := database.ListMessageHeaders(sentIDs)
+	if err != nil || len(candidates) == 0 {
+		return nil
+	}
+	fromSent := make(map[int64]bool, len(candidates))
+	for _, c := range candidates {
+		fromSent[c.ID] = true
+	}
+	var ids []int64
+	for _, t := range conversation.BuildThreadsWithRelated(msgs, candidates) {
+		for _, member := range t.Messages {
+			if fromSent[member.ID] {
+				ids = append(ids, member.ID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	related, err := database.ListMessagesByIDs(ids)
+	if err != nil {
+		return nil
+	}
+	return related
 }
 
 func (m *Model) loadUnifiedInboxCmd() tea.Cmd {
@@ -250,6 +307,7 @@ func (m *Model) loadUnifiedInboxCmd() tea.Cmd {
 	readVersion := m.readVersion
 	unreadOnly := m.showUnreadOnly
 	unreadFirst := m.cfg.Display.UnreadFirst
+	sentIDs := m.relatedSentFolders(0)
 	return func() tea.Msg {
 		var (
 			msgs []db.Message
@@ -264,7 +322,7 @@ func (m *Model) loadUnifiedInboxCmd() tea.Cmd {
 			return MessagesLoadedMsg{ReadVersion: readVersion, Err: err}
 		}
 		anns, overrides := loadMessageClassification(database, msgs)
-		return MessagesLoadedMsg{ReadVersion: readVersion, MailboxID: 0, Messages: msgs, Annotations: anns, Overrides: overrides}
+		return MessagesLoadedMsg{ReadVersion: readVersion, MailboxID: 0, Messages: msgs, Related: loadRelatedSent(database, msgs, sentIDs), Annotations: anns, Overrides: overrides}
 	}
 }
 
@@ -527,6 +585,39 @@ func (m *Model) syncsAutomatically(accountID int64) bool {
 		return err != nil || acfg.SyncMinutes >= 0
 	}
 	return true
+}
+
+// sentMailboxFor is the account's Sent folder — the one delivery files sent
+// copies into (see db.SentMailbox) — or nil when none is known.
+func (m *Model) sentMailboxFor(accountID int64) *db.Mailbox {
+	var own []db.Mailbox
+	for _, mb := range m.mailboxes {
+		if mb.AccountID == accountID {
+			own = append(own, mb)
+		}
+	}
+	sent, ok := db.SentMailbox(own)
+	if !ok {
+		return nil
+	}
+	return &sent
+}
+
+// syncSentBehindInboxCmd quietly refreshes the account's Sent folder after an
+// inbox sync. Replies sent from webmail, a phone, or an API touch only Sent,
+// which neither push nor the timers watch; riding every inbox sync (launch,
+// timer, IDLE nudge, `s`) gets them into the cache and into their
+// conversations. It queues behind the inbox on the account's one connection
+// rather than racing it, and is the ordinary incremental sync. It runs
+// passive: a failure reaches the status line only while Sent is open.
+func (m *Model) syncSentBehindInboxCmd(inbox db.Mailbox) tea.Cmd {
+	if !isInboxMailbox(inbox) {
+		return nil
+	}
+	if sent := m.sentMailboxFor(inbox.AccountID); sent != nil && sent.ID != inbox.ID {
+		return m.syncPassiveFolderCmd(sent.ID)
+	}
+	return nil
 }
 
 // syncInboxesNowCmd kicks off an immediate one-shot sync of every inbox mailbox.

@@ -47,7 +47,11 @@ defined mostly in `internal/ui/msgs.go`. `Model.Update` wraps the main
 
 `internal/ui/sync.go` drives mailbox refresh through `internal/imap` and writes
 results to `internal/db`. `internal/ui/idle.go` and `internal/imap/idle.go`
-handle push via IMAP IDLE.
+handle push via IMAP IDLE. Push and the timers watch only inboxes, so every
+successful inbox sync queues an incremental sync of that account's Sent folder
+(`db.SentMailbox`, the folder delivery appends to) behind it on the same pooled
+connection (`syncSentBehindInboxCmd`). Replies sent from other clients reach
+the cache that way, and a finished Sent sync reloads the open folder.
 
 ### Sending
 
@@ -217,6 +221,14 @@ carries this read-specific selection policy through the asynchronous SQL reload.
 Passive selection restoration still reveals a surviving hidden member when needed. The reader always uses
 `setViewportMessage`; expansion does not rebuild the selected message's reader or
 clear body/viewport caches. Unread Only remains message-level in milestone 1.
+
+Folder and Unified Inbox loads also carry `MessagesLoadedMsg.Related`: rows of
+the account's Sent folder that thread with the loaded mail, found on header-only
+rows (`db.ListMessageHeaders`) so only joiners load with bodies.
+`conversation.BuildThreadsWithRelated` lets them join existing conversations
+only (never forming or representing one; Sent copies sharing a folder message's
+Message-ID are dropped), and `rebuildMessageThreads` keeps a folder email as
+member zero. Flat lists never include them.
 
 ### Needs You
 

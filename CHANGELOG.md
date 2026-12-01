@@ -47,6 +47,11 @@ All notable changes to TideMail are documented in this file.
 - A saved theme that cannot be found (for example a custom theme whose file was
   removed) is no longer replaced by the default when you save other settings.
 - Terminal default colors are written only when they are plain `#rrggbb` values.
+- Replies you send from webmail, your phone, or another app now appear in their
+  conversations. Every inbox sync (push, polling, launch, `s`) also
+  refreshes that account's Sent folder, and a folder's conversations include
+  your own replies from Sent as children; the parent row stays an email from the
+  folder, and with grouping off Sent mail stays out of the list.
 
 ## v1.10.3
 

@@ -414,7 +414,9 @@ their own read state. Marking unread mail read advances to the next visible row;
 marking it unread does not. Confirmation and reloads retain that next target,
 while collapsed read actions keep their conversation closed. Explicit selections
 toggle individually without advancement. Expansion survives same-view refreshes;
-passive selection follows message identity. Unread Only still hides read history. See [Expandable conversations](docs/guide.md#expandable-conversations).
+passive selection follows message identity. Unread Only still hides read history.
+Conversations also show your own replies from the account's Sent folder, even
+ones sent from webmail or your phone; every inbox sync refreshes Sent. See [Expandable conversations](docs/guide.md#expandable-conversations).
 
 With **Focus line** on, Up/Down moves the reading highlight. With it off,
 Up/Down scrolls one row. At the bottom, another Down selects the first LINKS

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -188,6 +189,7 @@ type Model struct {
 
 	messages            []db.Message
 	filteredMessages    []db.Message
+	threadRelated       []db.Message // own replies from Sent; they join conversations only
 	messageThreads      []messageThread
 	messageRows         []messageRow
 	expandedMessages    map[int64]bool
@@ -1112,6 +1114,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				currentID = current.ID
 			}
 			m.messages = msg.Messages
+			m.threadRelated = msg.Related
 			m.reloadMailTags()
 			m.refreshMailTagTarget(msg.Messages)
 			m.plugins.annotations = msg.Annotations
@@ -1155,6 +1158,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 
 			m.messages = msg.Messages
+			m.threadRelated = msg.Related
 			m.reloadMailTags()
 			m.refreshMailTagTarget(msg.Messages)
 			m.plugins.annotations = msg.Annotations
@@ -1285,8 +1289,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds := []tea.Cmd{m.loadAccountsCmd(), loadNeedsYouCountCmd(m.db)}
 		if cmd := m.virtualViewCmd(); cmd != nil {
 			cmds = append(cmds, cmd)
-		} else if selected := m.selectedMailbox(); selected != nil && msg.MailboxID == selected.ID {
-			cmds = append(cmds, m.loadMailboxMessagesCmd(msg.MailboxID))
+		} else if selected := m.selectedMailbox(); selected != nil && (msg.MailboxID == selected.ID || slices.Contains(m.relatedSentFolders(selected.ID), msg.MailboxID)) {
+			// A Sent sync can bring replies that join this folder's conversations.
+			cmds = append(cmds, m.loadMailboxMessagesCmd(selected.ID))
 		}
 		if mb := m.mailboxByID(msg.MailboxID); mb != nil && m.isDraftsMailbox(*mb) {
 			cmds = append(cmds, m.importRemoteDraftsCmd(msg.MailboxID))
@@ -1318,6 +1323,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if msg.More {
 			cmds = append(cmds, m.syncMailboxCmd(msg.MailboxID, false))
+		}
+		if mb := m.mailboxByID(msg.MailboxID); mb != nil {
+			if cmd := m.syncSentBehindInboxCmd(*mb); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
 		}
 		cmds = append(cmds, m.loadAddressBookCmd())
 		return m, tea.Batch(cmds...)
@@ -4746,6 +4756,7 @@ func (m Model) newAccountManager() AccountManager {
 func (m *Model) clearMessages() {
 	m.messages = nil
 	m.filteredMessages = nil
+	m.threadRelated = nil
 	m.messageThreads = nil
 	m.messageRows = nil
 	m.expandedMessages = nil

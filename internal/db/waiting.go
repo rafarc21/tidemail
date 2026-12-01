@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -135,6 +136,28 @@ func (db *DB) ListWaitingCandidates() ([]Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	return scanHeaderRows(rows)
+}
+
+// ListMessageHeaders returns header-only rows (as ListWaitingCandidates) for
+// every cached message in the given mailboxes.
+func (db *DB) ListMessageHeaders(mailboxIDs []int64) ([]Message, error) {
+	if len(mailboxIDs) == 0 {
+		return nil, nil
+	}
+	ids := make([]string, len(mailboxIDs))
+	for i, id := range mailboxIDs {
+		ids[i] = strconv.FormatInt(id, 10)
+	}
+	// IDs are integers, not user input.
+	rows, err := db.Query(`SELECT ` + headerColumns + ` FROM messages WHERE messages.mailbox_id IN (` + strings.Join(ids, ",") + `)`)
+	if err != nil {
+		return nil, err
+	}
+	return scanHeaderRows(rows)
+}
+
+func scanHeaderRows(rows *sql.Rows) ([]Message, error) {
 	defer rows.Close()
 	var out []Message
 	for rows.Next() {

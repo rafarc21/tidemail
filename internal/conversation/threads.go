@@ -113,6 +113,11 @@ func BuildThreads(messages []db.Message) []Thread {
 		threads = append(threads, t)
 	}
 
+	sortThreadsNewestFirst(threads)
+	return threads
+}
+
+func sortThreadsNewestFirst(threads []Thread) {
 	sort.SliceStable(threads, func(i, j int) bool {
 		a := threads[i].Representative
 		b := threads[j].Representative
@@ -121,7 +126,51 @@ func BuildThreads(messages []db.Message) []Thread {
 		}
 		return a.ID > b.ID
 	})
-	return threads
+}
+
+// BuildThreadsWithRelated threads primary messages as BuildThreads does, and
+// lets related messages — the user's own replies from Sent — join the
+// conversations they belong to. A related message never forms a conversation
+// of its own and never represents one, and a related message carrying the
+// Message-ID of a primary one is a copy of it (Gmail files mail to yourself in
+// both Inbox and Sent), so it is left out. Messages are told apart by row ID.
+func BuildThreadsWithRelated(primary, related []db.Message) []Thread {
+	if len(related) == 0 {
+		return BuildThreads(primary)
+	}
+	own := make(map[string]bool, len(primary))
+	copies := make(map[string]bool, len(primary))
+	for _, msg := range primary {
+		own[rowThreadKey(msg)] = true
+		if id := NormalizeMessageID(msg.MessageID); id != "" {
+			copies[id] = true
+		}
+	}
+	all := append(make([]db.Message, 0, len(primary)+len(related)), primary...)
+	for _, msg := range related {
+		if copies[NormalizeMessageID(msg.MessageID)] {
+			continue
+		}
+		all = append(all, msg)
+	}
+	threads := BuildThreads(all)
+	kept := threads[:0]
+	for _, t := range threads {
+		// Members are oldest first, so the last primary one is the newest.
+		rep := -1
+		for i, msg := range t.Messages {
+			if own[rowThreadKey(msg)] {
+				rep = i
+			}
+		}
+		if rep < 0 {
+			continue
+		}
+		t.Representative = t.Messages[rep]
+		kept = append(kept, t)
+	}
+	sortThreadsNewestFirst(kept)
+	return kept
 }
 
 func rowThreadKey(msg db.Message) string {
